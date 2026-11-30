@@ -121,9 +121,11 @@ fn template_text(model: &LoadedModel, prompt: &str, enabled: bool) -> Result<(St
     env.add_function("strftime_now", |format: String| {
         chrono::Utc::now().format(&format).to_string()
     });
-    let rendered = env.render_str(template, Value::Object(context)).context(
-        "Cannot render this model's chat template; disable chat template to use a raw prompt",
-    )?;
+    let rendered = env
+        .render_str(template, minijinja::value::Serde(Value::Object(context)))
+        .context(
+            "Cannot render this model's chat template; disable chat template to use a raw prompt",
+        )?;
     Ok((rendered, false))
 }
 
