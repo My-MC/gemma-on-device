@@ -1,5 +1,9 @@
 {
   "ort": "1.30.0",
+  "ort_native_sdk": {
+    "url": "https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime/1.30.0/microsoft.ml.onnxruntime.1.30.0.nupkg",
+    "sha256": "30df119bd9164eaa187666d93147448fdd4a9a1a3caf83f1505daf7af2d1c5d2"
+  },
   "webgpu_ep": "0.3.0",
   "targets": {
     "win32-x64-cuda": {
@@ -113,10 +117,6 @@
     "source": {
       "url": "https://codeload.github.com/onnxruntime/onnxruntime-ep-amdgpu/zip/f3120284c97f64c790128a910e192d7fd81c9a8d",
       "sha256": "df9421434dd32b44a0c47e0740986be7c97cb12ed6d6c52c678353a18748c8e9"
-    },
-    "sdk": {
-      "url": "https://github.com/microsoft/onnxruntime/releases/download/v1.30.0/onnxruntime-linux-x64-1.30.0.tgz",
-      "sha256": "a5ed5a3cac51fbb2e90da632ae43d19212faaa20e76484e62bcb7c23ddb3b3fd"
     }
   }
 }

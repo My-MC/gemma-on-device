@@ -2,6 +2,7 @@
 import { mkdir, readdir, readFile, stat } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { basename, join, relative, resolve } from "node:path";
+import runtimeLock from "./runtime_lock.json";
 
 type CargoPackage = {
   id: string;
@@ -255,12 +256,19 @@ async function addRuntimeLicenses(): Promise<void> {
       : target.includes("linux")
         ? "linux"
         : "";
-  const ortExtract = join(root, "target/onnxruntime-extract-1.30.0");
+  const ortExtract = join(
+    root,
+    `target/onnxruntime-extract-${runtimeLock.ort}`,
+  );
   const ortExtractExists = await stat(ortExtract)
     .then((info) => info.isDirectory())
     .catch(() => false);
   if (edition === "default" && platform === "win32" && ortExtractExists) {
-    await addRuntimeDirectoryLicenses(ortExtract, "ONNX Runtime", "1.30.0");
+    await addRuntimeDirectoryLicenses(
+      ortExtract,
+      "ONNX Runtime",
+      runtimeLock.ort,
+    );
   }
 
   if (edition !== "default") {
