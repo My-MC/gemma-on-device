@@ -11,6 +11,7 @@ import {
 } from "node:fs/promises";
 import { join, relative, resolve, sep } from "node:path";
 import { packageDesktop } from "./bundle_desktop";
+import runtimeLock from "./runtime_lock.json";
 
 type Edition = "cuda" | "migraphx" | "coreml";
 type RuntimeManifest = {
@@ -71,7 +72,7 @@ try {
 if (
   manifest.edition !== edition ||
   manifest.target !== target ||
-  manifest.ort_version !== "1.30.0"
+  manifest.ort_version !== runtimeLock.ort
 ) {
   throw new Error(
     `Runtime manifest does not match ${edition}/${target}: ${manifestPath}`,

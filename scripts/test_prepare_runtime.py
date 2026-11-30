@@ -10,6 +10,38 @@ from pathlib import Path
 from unittest.mock import patch
 
 import prepare_runtime as runtime
+from build_migraphx_plugin import stage_ort_sdk
+
+
+class OrtSdkTests(unittest.TestCase):
+    def test_nuget_sdk_stages_only_linux_x64_library_and_native_headers(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            archive = root / "ort.nupkg"
+            files = {
+                "build/native/include/onnxruntime_c_api.h": b"ORT header",
+                "runtimes/linux-x64/native/libonnxruntime.so": b"ORT Linux x64",
+                "runtimes/linux-arm64/native/libonnxruntime.so": b"ignored",
+                "runtimes/win-x64/native/onnxruntime.dll": b"ignored",
+            }
+            with zipfile.ZipFile(archive, "w") as package:
+                for name, contents in files.items():
+                    package.writestr(name, contents)
+            sdk = root / "sdk"
+            stage_ort_sdk(archive, sdk, "1.30.0")
+            config = sdk / "onnxruntimeConfig.cmake"
+            self.assertEqual(
+                {p.relative_to(sdk).as_posix() for p in sdk.rglob("*") if p.is_file()},
+                {"include/onnxruntime_c_api.h", "lib/libonnxruntime.so", "lib/libonnxruntime.so.1", config.name},
+            )
+            self.assertEqual(
+                (sdk / "lib/libonnxruntime.so.1").readlink(), Path("libonnxruntime.so")
+            )
+            self.assertEqual(
+                (sdk / "lib/libonnxruntime.so").read_bytes(), b"ORT Linux x64"
+            )
+            self.assertIn("onnxruntime::onnxruntime", config.read_text())
+            self.assertIn('set(onnxruntime_VERSION "1.30.0")', config.read_text())
 
 
 class PrepareRuntimeTests(unittest.TestCase):

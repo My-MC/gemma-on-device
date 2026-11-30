@@ -30,7 +30,7 @@ def main():
             if line.startswith(("migraphx", "hip", "rocm", "hsa-rocr", "comgr", "rocblas", "miopen"))
         ),
     }
-    inputs = {name: lock[name] for name in ("ort", "rocm_version", "migraphx_plugin")}
+    inputs = {name: lock[name] for name in ("ort", "ort_native_sdk", "rocm_version", "migraphx_plugin")}
     inputs["spec"] = json.loads(Path("scripts/migraphx_build_spec.json").read_text())
     inputs["patches"] = {
         str(path): hashlib.sha256(path.read_bytes()).hexdigest()
