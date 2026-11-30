@@ -1,5 +1,5 @@
 {
-  "cacheSchema": 1,
+  "cacheSchema": 2,
   "generator": "Ninja",
   "target": "migraphx-ep",
   "cmakeOptions": {
