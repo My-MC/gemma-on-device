@@ -3,7 +3,6 @@ use ort::session::Session;
 use prost::Message;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use sha1::Digest as Sha1Digest;
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
