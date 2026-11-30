@@ -237,9 +237,17 @@ jobs:
         if: runner.os == 'Windows'
         run: bun scripts/download_ort_dll.ts --force
       - name: cargo check
+        if: runner.os != 'Windows'
         run: cargo check --manifest-path src-tauri/Cargo.toml
       - name: cargo clippy
+        if: runner.os != 'Windows'
         run: cargo clippy --manifest-path src-tauri/Cargo.toml -- -D warnings
+      - name: cargo check (Windows dynamic runtime)
+        if: runner.os == 'Windows'
+        run: cargo check --manifest-path src-tauri/Cargo.toml --features load-dynamic
+      - name: cargo clippy (Windows dynamic runtime)
+        if: runner.os == 'Windows'
+        run: cargo clippy --manifest-path src-tauri/Cargo.toml --features load-dynamic -- -D warnings
       - name: cargo fmt
         run: cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
       - name: Install Rust compiler cache

@@ -6,7 +6,6 @@ import platform
 import shlex
 import shutil
 import subprocess
-import tarfile
 import tempfile
 import zipfile
 from pathlib import Path
@@ -26,6 +25,7 @@ def plugin_cache_path(lock: dict, cache: Path, rocm: Path, patch: Path) -> Path:
     identity = {
         "plugin": lock["migraphx_plugin"],
         "ort": lock["ort"],
+        "ort_native_sdk": lock["ort_native_sdk"],
         "rocm": lock["rocm_version"],
         "installed_rocm": version.read_text() if version.is_file() else None,
         "rocm_path": str(rocm),
@@ -81,6 +81,38 @@ def save_plugin(cached: Path, destination: Path) -> None:
         staged.replace(cached)
 
 
+def stage_ort_sdk(package: Path, sdk: Path, version: str) -> None:
+    headers = "build/native/include/"
+    library = "runtimes/linux-x64/native/libonnxruntime.so"
+    with zipfile.ZipFile(package) as archive:
+        members = {
+            name: sdk / "include" / Path(name).name
+            for name in archive.namelist()
+            if name.startswith(headers) and name.endswith((".h", ".inc"))
+        }
+        if f"{headers}onnxruntime_c_api.h" not in members:
+            raise RuntimeError(f"ONNX Runtime headers are missing in {package}")
+        members[library] = sdk / "lib/libonnxruntime.so"
+        for member, target in members.items():
+            target.parent.mkdir(parents=True, exist_ok=True)
+            with archive.open(member) as source, target.open("wb") as output:
+                shutil.copyfileobj(source, output)
+
+    soname = sdk / "lib/libonnxruntime.so.1"
+    soname.unlink(missing_ok=True)
+    soname.symlink_to("libonnxruntime.so")
+
+    # NuGet ships the headers and library, but not the upstream CMake export.
+    (sdk / "onnxruntimeConfig.cmake").write_text(
+        f'set(onnxruntime_VERSION "{version}")\n'
+        "add_library(onnxruntime::onnxruntime SHARED IMPORTED)\n"
+        "set_target_properties(onnxruntime::onnxruntime PROPERTIES\n"
+        '    IMPORTED_LOCATION "${CMAKE_CURRENT_LIST_DIR}/lib/libonnxruntime.so"\n'
+        '    INTERFACE_INCLUDE_DIRECTORIES "${CMAKE_CURRENT_LIST_DIR}/include"\n'
+        ")\n"
+    )
+
+
 def build_plugin(lock: dict, cache: Path, destination: Path, fetch) -> Path:
     rocm = Path(os.environ.get("ROCM_PATH", "/opt/rocm")).resolve()
     if not (rocm / "lib/cmake/migraphx").is_dir():
@@ -103,21 +135,12 @@ def build_plugin(lock: dict, cache: Path, destination: Path, fetch) -> Path:
         archive.extractall(work)
     source = work / f"onnxruntime-ep-amdgpu-{pinned['commit']}"
     subprocess.run(["patch", "--batch", "-p1", "-i", str(patch)], cwd=source, check=True)
-    sdk_dir = work / "sdk"
-    sdk_dir.mkdir(exist_ok=True)
-    with tarfile.open(fetch(pinned["sdk"])) as archive:
-        archive.extractall(sdk_dir, filter="data")
-    sdk = sdk_dir / f"onnxruntime-linux-x64-{lock['ort']}"
-    # ORT 1.30's SDK export uses lib64 and include/onnxruntime, unlike its archive.
-    if not (sdk / "lib64").exists():
-        (sdk / "lib64").symlink_to("lib", target_is_directory=True)
-    include_alias = sdk / "include/onnxruntime"
-    if not include_alias.exists():
-        include_alias.symlink_to(".", target_is_directory=True)
+    sdk = work / f"onnxruntime-nuget-{lock['ort']}"
+    stage_ort_sdk(fetch(lock["ort_native_sdk"]), sdk, lock["ort"])
     build = work / "build"
     subprocess.run([
         "cmake", "-S", str(source), "-B", str(build), "-G", BUILD_SPEC["generator"],
-        f"-DCMAKE_PREFIX_PATH={sdk};{rocm}",
+        f"-Donnxruntime_DIR={sdk}", f"-DCMAKE_PREFIX_PATH={rocm}",
         *[f"-D{name}={value}" for name, value in BUILD_SPEC["cmakeOptions"].items()],
     ], check=True)
     parallelism = os.environ.get("CMAKE_BUILD_PARALLEL_LEVEL") or str(min(4, os.cpu_count() or 1))

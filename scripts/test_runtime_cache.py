@@ -3,7 +3,6 @@ import copy
 import hashlib
 import io
 import os
-import tarfile
 import tempfile
 import unittest
 import zipfile
@@ -66,6 +65,9 @@ class RuntimeCacheTests(unittest.TestCase):
             changed = copy.deepcopy(lock)
             changed["migraphx_plugin"]["commit"] = "new revision"
             self.assertNotEqual(plugin.plugin_cache_path(changed, self.root, rocm, patch_file), original)
+            changed = copy.deepcopy(lock)
+            changed["ort_native_sdk"]["sha256"] = "0" * 64
+            self.assertNotEqual(plugin.plugin_cache_path(changed, self.root, rocm, patch_file), original)
             patch_file.write_text("patch v2")
             self.assertNotEqual(plugin.plugin_cache_path(lock, self.root, rocm, patch_file), original)
             patch_file.write_text("patch v1")
@@ -90,12 +92,10 @@ class RuntimeCacheTests(unittest.TestCase):
         source = self.root / "source.zip"
         with zipfile.ZipFile(source, "w") as archive:
             archive.writestr(f"onnxruntime-ep-amdgpu-{lock['migraphx_plugin']['commit']}/LICENSE", "license")
-        sdk = self.root / "sdk.tar.gz"
-        with tarfile.open(sdk, "w:gz") as archive:
-            for folder in ("lib", "include"):
-                entry = tarfile.TarInfo(f"onnxruntime-linux-x64-{lock['ort']}/{folder}")
-                entry.type = tarfile.DIRTYPE
-                archive.addfile(entry)
+        sdk = self.root / "sdk.nupkg"
+        with zipfile.ZipFile(sdk, "w") as archive:
+            archive.writestr("build/native/include/onnxruntime_c_api.h", "ORT header")
+            archive.writestr("runtimes/linux-x64/native/libonnxruntime.so", "ORT library")
         rocm = self.root / "rocm"
         (rocm / "lib/cmake/migraphx").mkdir(parents=True)
 
