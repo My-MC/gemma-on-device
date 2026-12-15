@@ -188,3 +188,5 @@ bun run build  # also covers tsc
 - Committing `models/*.onnx` (`.gitignore`)
 - Passing `Array2` directly to `ort`'s `ndarray` (version mismatch)
 - Bypassing the repository's explicit `ort` error conversion or download SHA256 checks
+
+Use Conventional Commits for commit subjects too. Push verified milestones to the working branch. Obtain explicit approval before merging; avoid Rebase Merge.
